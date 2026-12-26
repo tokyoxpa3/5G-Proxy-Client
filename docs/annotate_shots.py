@@ -254,6 +254,20 @@ def main():
         title="Client 端：隧道已啟用",
     )
 
+    # --- 代入閘道 IP（1.7.0；Client 連手機熱點時用）---
+    # 截圖取自小米 2412DPC0AG（1220x2712），Pro 1.9.3 + Client 1.7.0 同機。
+
+    annotate(
+        os.path.join(S, "client_gateway_ip.png"),
+        os.path.join(S, "client_gateway_ip_annotated.png"),
+        [
+            (1, 975, 465, "「代入閘道 IP」：一鍵填入目前閘道"),
+            (2, 450, 540, "連手機熱點時，閘道就是手機位址"),
+            (3, 1050, 708, "勾選「自動代入」：開 App、換網自動填"),
+        ],
+        title="Client 端：代入閘道 IP（手機熱點）",
+    )
+
     # --- 同機共存（同一支手機同時跑 Pro 與 Client）---
     # 截圖取自小米 Pad Mini（1220x2712，Pro 與 Client 同機），與 Server 端同裝置。
 
@@ -261,7 +275,7 @@ def main():
         os.path.join(S, "client_coexist_main.png"),
         os.path.join(S, "client_coexist_main_annotated.png"),
         [
-            (1, 610, 496, "伺服器位址填「同一支手機的 Wi-Fi IP」——填 127.0.0.1 無效"),
+            (1, 610, 496, "伺服器位址填「同一支手機的 Wi-Fi IP」（不要按代入閘道 IP）"),
             (2, 610, 1886, "隧道模式選「🚫 排除勾選的 App」"),
             (3, 610, 1990, "開啟「🔗 同機共存（5G Proxy Pro）」"),
             (4, 610, 2073, "開啟後 Pro 被留在隧道外 —— 兩者可同時運作"),
