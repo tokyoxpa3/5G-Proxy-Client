@@ -40,6 +40,8 @@ class MainActivity : Activity() {
     }
 
     private lateinit var etHost: EditText
+    private lateinit var btnUseGateway: Button
+    private lateinit var cbAutoGateway: CheckBox
     private lateinit var etPort: EditText
     private lateinit var etUser: EditText
     private lateinit var etPass: EditText
@@ -70,6 +72,22 @@ class MainActivity : Activity() {
 
     /** 由程式同步 cbCoexist 時抑制其監聽器，避免「同步 → 觸發 → 再寫入」的回圈。 */
     private var suppressCoexistWrite = false
+
+    private var networkCallbackRegistered = false
+
+    // 網路變化（例如換熱點）時，若勾了「自動代入 Wi-Fi 閘道 IP」就更新伺服器欄位。
+    private val gatewayNetworkCallback = object : android.net.ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: android.net.Network) {
+            runOnUiThread { autoFillGatewayIfEnabled(notify = false) }
+        }
+
+        override fun onLinkPropertiesChanged(
+            network: android.net.Network,
+            linkProperties: android.net.LinkProperties
+        ) {
+            runOnUiThread { autoFillGatewayIfEnabled(notify = false) }
+        }
+    }
 
     private val statusReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -132,6 +150,9 @@ class MainActivity : Activity() {
         // 從 App 清單頁回來後，勾選清單可能已變動（例如取消了 Pro）→ 重算開關狀態。
         // 也一併重探 Pro 是否已安裝／被解除安裝。
         syncCoexistSwitch()
+        // [自動閘道] 回到前景時跟隨目前 Wi-Fi 閘道（熱點可能已換網段）
+        autoFillGatewayIfEnabled(notify = false)
+        registerGatewayCallback()
 
         // 開機「閃一下」：若在背景停留期間隧道已連上，回到前台時立即關閉
         if (autoFinishPending && TunSocksService.isRunning) {
@@ -153,6 +174,54 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         unregisterReceiver(statusReceiver)
+        unregisterGatewayCallback()
+    }
+
+    private fun registerGatewayCallback() {
+        if (networkCallbackRegistered) return
+        try {
+            val cm = getSystemService(android.net.ConnectivityManager::class.java) ?: return
+            cm.registerDefaultNetworkCallback(gatewayNetworkCallback)
+            networkCallbackRegistered = true
+        } catch (e: Exception) {
+            android.util.Log.w("MainActivity", "registerDefaultNetworkCallback failed: ${e.message}")
+        }
+    }
+
+    private fun unregisterGatewayCallback() {
+        if (!networkCallbackRegistered) return
+        networkCallbackRegistered = false
+        try {
+            getSystemService(android.net.ConnectivityManager::class.java)
+                ?.unregisterNetworkCallback(gatewayNetworkCallback)
+        } catch (e: Exception) {
+            android.util.Log.w("MainActivity", "unregisterNetworkCallback failed: ${e.message}")
+        }
+    }
+
+    /** 勾選自動閘道時，把伺服器欄位換成目前 Wi-Fi 預設閘道 IP（找不到則保留現值）。 */
+    private fun autoFillGatewayIfEnabled(notify: Boolean) {
+        if (!::cbAutoGateway.isInitialized || !cbAutoGateway.isChecked) return
+        if (TunSocksService.isRunning) return
+        val gw = WifiGateway.current(this) ?: return
+        if (etHost.text.toString().trim() == gw) return
+        etHost.setText(gw)
+        prefs().edit().putString(Config.KEY_HOST, gw).apply()
+        if (notify) {
+            Toast.makeText(this, getString(R.string.toast_gateway_filled, gw), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** 「代入閘道 IP」按鈕：手動抓一次目前 Wi-Fi 閘道，失敗時明確提示。 */
+    private fun fillGatewayHostFromButton() {
+        val gw = WifiGateway.current(this)
+        if (gw == null) {
+            Toast.makeText(this, R.string.toast_gateway_not_found, Toast.LENGTH_LONG).show()
+            return
+        }
+        etHost.setText(gw)
+        prefs().edit().putString(Config.KEY_HOST, gw).apply()
+        Toast.makeText(this, getString(R.string.toast_gateway_filled, gw), Toast.LENGTH_SHORT).show()
     }
 
     private fun buildUi() {
@@ -168,6 +237,25 @@ class MainActivity : Activity() {
         }
 
         etHost = EditText(this).apply { hint = getString(R.string.hint_host) }
+        // [自動閘道] 手機熱點就是 Wi-Fi 預設閘道：一鍵代入或勾選自動跟隨
+        btnUseGateway = Button(this).apply {
+            text = getString(R.string.btn_use_gateway)
+            setOnClickListener { fillGatewayHostFromButton() }
+        }
+        cbAutoGateway = CheckBox(this).apply {
+            text = getString(R.string.label_auto_gateway)
+            setPadding(0, 8, 0, 0)
+        }
+        val hostRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+        hostRow.addView(etHost, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        hostRow.addView(btnUseGateway, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
         etPort = EditText(this).apply {
             hint = getString(R.string.hint_port)
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
@@ -278,7 +366,8 @@ class MainActivity : Activity() {
         ioRow.addView(btnImportProfiles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
         root.addView(label(getString(R.string.label_server)))
-        root.addView(etHost)
+        root.addView(hostRow)
+        root.addView(cbAutoGateway)
         root.addView(etPort)
         root.addView(label(getString(R.string.label_dns)))
         root.addView(etDns1)
@@ -333,6 +422,11 @@ class MainActivity : Activity() {
         // 勾選/取消當下立即存檔，確保重開機使用最新設定（不必等到按下「啟動」）
         cbAutoStart.setOnCheckedChangeListener { _, checked ->
             prefs.edit().putBoolean(Config.KEY_AUTO_START, checked).apply()
+        }
+        cbAutoGateway.isChecked = prefs.getBoolean(Config.KEY_AUTO_GATEWAY, false)
+        cbAutoGateway.setOnCheckedChangeListener { _, checked ->
+            prefs.edit().putBoolean(Config.KEY_AUTO_GATEWAY, checked).apply()
+            if (checked) autoFillGatewayIfEnabled(notify = true)
         }
 
         // 同機共存預設**不開啟**：不代使用者動模式或勾選清單，開關只反映現況。
@@ -432,6 +526,15 @@ class MainActivity : Activity() {
 
     private fun attemptStart() {
         try {
+            // [自動閘道] 啟動前再抓一次目前 Wi-Fi 閘道，避免開著 App 期間熱點已換網段
+            if (cbAutoGateway.isChecked) {
+                WifiGateway.current(this)?.let { gw ->
+                    if (etHost.text.toString().trim() != gw) {
+                        etHost.setText(gw)
+                        prefs().edit().putString(Config.KEY_HOST, gw).apply()
+                    }
+                }
+            }
             val host = etHost.text.toString().trim()
             val port = etPort.text.toString().trim().toIntOrNull()
             // 保留 port == null 判斷以觸發智慧轉型；isServerValid 為分離函式，無法 smart-cast port 為非空
@@ -458,6 +561,7 @@ class MainActivity : Activity() {
                 .putBoolean(Config.KEY_UDP_IN_TCP, cbUdpInTcp.isChecked)
                 .putBoolean(Config.KEY_REMOTE_DNS, cbRemoteDns.isChecked)
                 .putBoolean(Config.KEY_AUTO_START, cbAutoStart.isChecked)
+                .putBoolean(Config.KEY_AUTO_GATEWAY, cbAutoGateway.isChecked)
                 .putInt(Config.KEY_MODE, modeGroup.checkedRadioButtonId)
                 .apply()
             Config.putSecret(this, Config.KEY_USER, etUser.text.toString().trim())
@@ -730,6 +834,8 @@ class MainActivity : Activity() {
     // 禁止編輯可避免「改了卻沒用」的困惑。僅保留啟動/停止按鈕與開機自啟可操作。
     private fun setConfigFieldsEnabled(enabled: Boolean) {
         etHost.isEnabled = enabled
+        btnUseGateway.isEnabled = enabled
+        cbAutoGateway.isEnabled = enabled
         etPort.isEnabled = enabled
         etUser.isEnabled = enabled
         etPass.isEnabled = enabled

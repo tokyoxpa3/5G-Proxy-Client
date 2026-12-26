@@ -1,0 +1,3 @@
+- Added: a "📡 Gateway IP" button next to the server address fills in the current Wi-Fi gateway (e.g. 192.168.1.1). On a phone hotspot the hotspot phone itself is the gateway, which is where 5G Proxy Pro runs
+- Added: "Auto-fill Wi-Fi gateway IP (phone hotspot)" option. When enabled, the server address follows the current Wi-Fi gateway when the app opens, on network changes, before starting the tunnel, and on boot auto-start / Quick Settings tile starts — Android picks a new hotspot subnet every time the hotspot is turned on
+- Only Wi-Fi default routes are used (VPN, mobile data, virtual interfaces and 169.254.x.x are ignored); IPv6 gateways are skipped

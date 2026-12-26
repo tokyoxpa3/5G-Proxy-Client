@@ -36,6 +36,10 @@
     <string name="hint_profile_name">設定檔名稱（例：家裡）</string>
 
     <!-- Buttons -->
+    <string name="btn_use_gateway">📡 代入閘道 IP</string>
+    <string name="label_auto_gateway">自動代入 Wi-Fi 閘道 IP（手機熱點）</string>
+    <string name="toast_gateway_filled">已代入 Wi-Fi 閘道 IP：%1$s</string>
+    <string name="toast_gateway_not_found">找不到 Wi-Fi 閘道 IP，請先連上手機熱點</string>
     <string name="btn_start_tunnel">🚀 啟動隧道</string>
     <string name="btn_stop_tunnel">🛑 停止隧道</string>
     <string name="btn_restart_tunnel">🔄 重啟隧道</string>

@@ -32,7 +32,8 @@ class BootReceiver : BroadcastReceiver() {
             return
         }
         val host = prefs.getString(Config.KEY_HOST, "") ?: ""
-        if (host.isBlank()) {
+        // [自動閘道] 勾選自動代入時，即使尚未存過 IP 也能靠目前 Wi-Fi 閘道啟動
+        if (host.isBlank() && !prefs.getBoolean(Config.KEY_AUTO_GATEWAY, false)) {
             Log.i(TAG, "No saved config, skip")
             return
         }

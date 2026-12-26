@@ -238,6 +238,16 @@ class TunSocksService : VpnService() {
             pass = Config.getSecret(this, Config.KEY_PASS)
             udpInTcp = prefs.getBoolean(Config.KEY_UDP_IN_TCP, false)
             remoteDns = prefs.getBoolean(Config.KEY_REMOTE_DNS, Config.DEFAULT_REMOTE_DNS)
+            // [自動閘道] 開機自啟／磁貼／START_STICKY 沒有 extras：勾選自動代入時，
+            // 以目前 Wi-Fi 閘道覆蓋已存的舊 IP（手機熱點重開後網段會變）。
+            if (prefs.getBoolean(Config.KEY_AUTO_GATEWAY, false)) {
+                WifiGateway.current(this)?.let { gw ->
+                    if (gw != host) {
+                        Log.i(TAG, "Auto gateway: replacing saved host $host with $gw")
+                        host = gw
+                    }
+                }
+            }
             Log.i(TAG, "Using saved config: host=$host port=$port")
         }
         if (!ConfigValidator.isServerValid(host, port)) {

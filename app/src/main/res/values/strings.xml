@@ -36,6 +36,10 @@
     <string name="hint_profile_name">Profile name (e.g. Home)</string>
 
     <!-- Buttons -->
+    <string name="btn_use_gateway">📡 Gateway IP</string>
+    <string name="label_auto_gateway">Auto-fill Wi-Fi gateway IP (phone hotspot)</string>
+    <string name="toast_gateway_filled">Gateway IP filled: %1$s</string>
+    <string name="toast_gateway_not_found">No Wi-Fi gateway IP found — connect to the phone hotspot first</string>
     <string name="btn_start_tunnel">🚀 Start Tunnel</string>
     <string name="btn_stop_tunnel">🛑 Stop Tunnel</string>
     <string name="btn_restart_tunnel">🔄 Restart Tunnel</string>
